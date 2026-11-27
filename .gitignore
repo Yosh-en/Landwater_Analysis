@@ -1,0 +1,21 @@
+# Python
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+*.pyc
+
+# Env / secrets — never commit these
+.env
+*.env
+google-services.json
+**/google-services.json
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Flutter / Android build output (if mobile/ gets added later)
+mobile/build/
+mobile/.dart_tool/
+mobile/android/.gradle/
