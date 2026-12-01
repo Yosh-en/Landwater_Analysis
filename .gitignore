@@ -19,3 +19,8 @@ google-services.json
 mobile/build/
 mobile/.dart_tool/
 mobile/android/.gradle/
+
+# Raw raster data (DEM tiles etc.) — large, re-downloadable, never commit
+backend/data/
+*.tif
+*.tiff
