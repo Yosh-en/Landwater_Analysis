@@ -149,3 +149,33 @@ def flow_accumulation(dem: np.ndarray, cell_size_m: float) -> np.ndarray:
             accumulation[r + dr, c + dc] += accumulation[r, c]
 
     return accumulation
+
+def topographic_wetness_index(dem: np.ndarray, cell_size_m: float) -> np.ndarray:
+    """
+    TWI = ln(specific_catchment_area / tan(slope)).
+
+    High TWI means: a lot of upstream area drains through this cell
+    (large catchment area) AND it's nearly flat (small tan(slope)), so
+    water that arrives tends to stay rather than keep flowing through.
+    That combination -- "water collects here and doesn't leave quickly"
+    -- is exactly the signature of a good dug-out pond site.
+
+    specific_catchment_area is the upstream contributing area per unit
+    width of the cell's downslope edge: (accumulation in cells) *
+    cell_size_m gives contributing area (m^2) divided by cell_size_m
+    (the edge width), which is just accumulation * cell_size_m.
+
+    Perfectly flat cells have tan(slope) == 0, which would make this
+    blow up to infinity. We floor tan(slope) at a small epsilon instead
+    -- a standard, documented simplification (real flat areas do still
+    get a very high, but finite, TWI, which is the physically sensible
+    outcome anyway).
+    """
+    accumulation = flow_accumulation(dem, cell_size_m)
+    slope_deg = slope_degrees(dem, cell_size_m)
+
+    specific_catchment_area = accumulation * cell_size_m
+    tan_slope = np.tan(np.radians(slope_deg))
+    tan_slope_floored = np.maximum(tan_slope, 1e-3)
+
+    return np.log(specific_catchment_area / tan_slope_floored)

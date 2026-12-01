@@ -1,6 +1,6 @@
 import numpy as np
 
-from app.hydrology import slope_degrees, flow_direction_d8, fill_single_cell_pits, flow_accumulation
+from app.hydrology import slope_degrees, flow_direction_d8, fill_single_cell_pits, flow_accumulation, topographic_wetness_index
 
 
 def test_slope_on_a_known_tilted_plane():
@@ -81,3 +81,45 @@ def test_flow_accumulation_on_tilted_plane():
     for r in range(rows):
         for c in range(cols):
             assert accumulation[r, c] == cols - c, f"row {r}, col {c}"
+
+def test_topographic_wetness_index_on_tilted_plane():
+    # Same tilted plane again. On interior cells we already know both
+    # ingredients exactly: slope is the same everywhere (arctan(2/10)),
+    # and accumulation at column c is (cols - c). That lets us compute
+    # the expected TWI by hand, the same formula the function uses, and
+    # check the function reproduces it -- this isn't testing "does the
+    # formula match itself" trivially, it's testing that accumulation
+    # and slope get wired together correctly and that units line up.
+    cell_size_m = 10.0
+    step_m = 2.0
+    rows, cols = 10, 10
+    dem = np.array([[c * step_m for c in range(cols)] for _ in range(rows)], dtype=float)
+
+    twi = topographic_wetness_index(dem, cell_size_m)
+    slope_rad = np.arctan(step_m / cell_size_m)
+    tan_slope = np.tan(slope_rad)
+
+    for r in range(1, rows - 1):
+        for c in range(1, cols - 1):
+            accumulation = cols - c
+            expected = np.log((accumulation * cell_size_m) / tan_slope)
+            assert abs(twi[r, c] - expected) < 1e-6, f"row {r}, col {c}"
+
+
+def test_topographic_wetness_index_is_higher_on_flatter_more_drained_cells():
+    # Sanity check with real meaning, not just arithmetic: take a bowl
+    # shape where the center is flat and low (lots of upstream area,
+    # nearly flat -- a good pond site) versus a steep rim cell with
+    # little upstream area. TWI at the flat, well-drained center must
+    # be higher than at the steep, barely-drained rim.
+    rows, cols = 9, 9
+    dem = np.zeros((rows, cols))
+    center = rows // 2
+    for r in range(rows):
+        for c in range(cols):
+            dist = max(abs(r - center), abs(c - center))
+            dem[r, c] = dist * 5.0  # steep-sided bowl, flat 1-cell floor
+
+    twi = topographic_wetness_index(dem, cell_size_m=10.0)
+
+    assert twi[center, center] > twi[1, 1]
