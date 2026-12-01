@@ -68,3 +68,33 @@ def direct_runoff_mm(rainfall_mm: float, cn: float) -> float:
         return 0.0
 
     return (rainfall_mm - initial_abstraction) ** 2 / (rainfall_mm + 0.8 * s)
+
+def estimate_hydrologic_soil_group(sand_pct: float, clay_pct: float) -> str:
+    """
+    A deliberately simplified estimate of hydrologic soil group (A/B/C/D)
+    from just sand% and clay% (the two properties SoilGrids reports that
+    matter most for infiltration).
+
+    The official NRCS method classifies soil into one of 12 USDA texture
+    classes first (using sand, silt AND clay, via the full soil texture
+    triangle), then looks up the hydrologic group for that texture class
+    from a published crosswalk table -- and even then, HSG is properly a
+    soil-survey property (it also depends on depth to a restrictive
+    layer and drainage, not texture alone). Implementing the full 12-way
+    texture triangle correctly, from memory, without a reference dataset
+    to validate against, risked a subtly wrong classification that would
+    be hard to catch. This two-threshold approximation is less precise
+    but its behavior is simple enough to verify by hand and reason
+    about: high clay -> poor drainage -> D; low clay AND high sand ->
+    free-draining -> A; everything in between is the broad B/C middle
+    that most farmland actually falls into. Replacing this with a real
+    SSURGO-style texture-triangle classification is a known, explicit
+    next step, not something this function claims to already be.
+    """
+    if clay_pct >= 40:
+        return "D"
+    if clay_pct >= 27:
+        return "C"
+    if sand_pct >= 70 and clay_pct < 10:
+        return "A"
+    return "B"
