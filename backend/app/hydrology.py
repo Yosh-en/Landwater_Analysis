@@ -120,3 +120,32 @@ def fill_single_cell_pits(dem: np.ndarray) -> np.ndarray:
                 filled[r, c] = lowest_neighbor
 
     return filled
+
+def flow_accumulation(dem: np.ndarray, cell_size_m: float) -> np.ndarray:
+    """
+    For each cell, count how many cells' worth of water eventually drains
+    through it (including itself) -- i.e. its upstream contributing area,
+    in units of "number of cells." Multiply by cell_size_m**2 to get it
+    in square meters.
+
+    This is built directly on flow_direction_d8: every cell starts by
+    accounting for its own 1 cell of area, then we visit cells from
+    highest elevation to lowest, handing each cell's running total
+    downhill to whichever neighbor it flows into. Processing strictly
+    highest-to-lowest guarantees that by the time we add a cell's total
+    to its downstream neighbor, that cell has already received
+    everything flowing into IT from further upstream.
+    """
+    flow_to, _ = flow_direction_d8(dem, cell_size_m)
+    rows, cols = dem.shape
+    accumulation = np.ones((rows, cols), dtype=float)
+
+    order = np.argsort(-dem, axis=None)  # flat indices, highest elevation first
+    for flat_index in order:
+        r, c = divmod(flat_index, cols)
+        direction = flow_to[r, c]
+        if direction is not None:
+            dr, dc = direction
+            accumulation[r + dr, c + dc] += accumulation[r, c]
+
+    return accumulation

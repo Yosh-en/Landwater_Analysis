@@ -1,6 +1,6 @@
 import numpy as np
 
-from app.hydrology import slope_degrees, flow_direction_d8, fill_single_cell_pits
+from app.hydrology import slope_degrees, flow_direction_d8, fill_single_cell_pits, flow_accumulation
 
 
 def test_slope_on_a_known_tilted_plane():
@@ -63,3 +63,21 @@ def test_fill_single_cell_pits_raises_the_pit_to_its_lowest_neighbor():
     untouched = filled.copy()
     untouched[2, 2] = 90.0
     assert np.array_equal(untouched, dem)
+
+def test_flow_accumulation_on_tilted_plane():
+    # Same tilted plane as the flow-direction test: every cell flows due
+    # west in a straight line along its own row, with no mixing between
+    # rows. That makes the answer hand-countable: everything in columns
+    # c+1..cols-1 of a row eventually passes through column c on its way
+    # to the western edge, plus the cell itself. So accumulation at
+    # column c should be exactly (cols - c), for every row.
+    cell_size_m = 10.0
+    step_m = 2.0
+    rows, cols = 10, 10
+    dem = np.array([[c * step_m for c in range(cols)] for _ in range(rows)], dtype=float)
+
+    accumulation = flow_accumulation(dem, cell_size_m)
+
+    for r in range(rows):
+        for c in range(cols):
+            assert accumulation[r, c] == cols - c, f"row {r}, col {c}"
