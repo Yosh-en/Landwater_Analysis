@@ -28,7 +28,7 @@ import numpy as np
 import rasterio
 from rasterio.warp import calculate_default_transform, reproject, Resampling
 
-from app.hydrology import slope_degrees, flow_direction_d8
+from app.hydrology import slope_degrees, flow_direction_d8, flow_accumulation, topographic_wetness_index
 
 SOURCE_FILE = "data/pilot_aoi.tif"
 REPROJECTED_FILE = "data/pilot_aoi_utm.tif"
@@ -124,6 +124,25 @@ def main():
     total_interior_cells = interior_sinks.size
     sink_fraction = interior_sinks.sum() / total_interior_cells
     print(f"Sink cells (no strictly-downhill neighbor): {interior_sinks.sum()} / {total_interior_cells} ({sink_fraction:.1%})")
+
+    accumulation = flow_accumulation(dem, cell_size_m)
+    twi = topographic_wetness_index(dem, cell_size_m)
+    interior_accumulation = accumulation[1:-1, 1:-1]
+    interior_twi = twi[1:-1, 1:-1]
+
+    print()
+    print("--- Flow accumulation (in cells; multiply by cell area for m^2) ---")
+    print(f"Max:    {interior_accumulation.max():.0f} cells ({interior_accumulation.max() * cell_size_m**2 / 10000:.2f} hectares)")
+    print(f"Median: {np.median(interior_accumulation):.1f} cells")
+
+    print()
+    print("--- Topographic Wetness Index ---")
+    print(f"Mean:   {interior_twi.mean():.2f}")
+    print(f"Max:    {interior_twi.max():.2f}")
+    top_r, top_c = np.unravel_index(np.argmax(interior_twi), interior_twi.shape)
+    print(f"Highest-TWI cell (candidate pond site): row {top_r + 1}, col {top_c + 1} "
+          f"(elevation {dem[top_r + 1, top_c + 1]:.1f}m, slope {slope[top_r + 1, top_c + 1]:.2f} deg, "
+          f"accumulation {accumulation[top_r + 1, top_c + 1]:.0f} cells)")
 
 
 if __name__ == "__main__":
