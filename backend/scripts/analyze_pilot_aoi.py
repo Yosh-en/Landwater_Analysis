@@ -28,6 +28,7 @@ import numpy as np
 import rasterio
 from rasterio.warp import calculate_default_transform, reproject, Resampling
 
+from app.dem import crop_to_valid
 from app.hydrology import slope_degrees, flow_direction_d8, flow_accumulation, topographic_wetness_index
 
 SOURCE_FILE = "data/pilot_aoi.tif"
@@ -68,31 +69,6 @@ def reproject_to_utm():
             )
 
 
-def crop_to_valid(dem):
-    """
-    Peel off rows/columns from the outside until every remaining row and
-    column is NaN-free. This removes exactly the corner padding the
-    reprojection introduces, leaving only real elevation data.
-    """
-    top, bottom = 0, dem.shape[0]
-    left, right = 0, dem.shape[1]
-    changed = True
-    while changed:
-        changed = False
-        if top < bottom and np.any(np.isnan(dem[top, left:right])):
-            top += 1
-            changed = True
-        if bottom > top and np.any(np.isnan(dem[bottom - 1, left:right])):
-            bottom -= 1
-            changed = True
-        if left < right and np.any(np.isnan(dem[top:bottom, left])):
-            left += 1
-            changed = True
-        if right > left and np.any(np.isnan(dem[top:bottom, right - 1])):
-            right -= 1
-            changed = True
-    return dem[top:bottom, left:right]
-
 
 def main():
     reproject_to_utm()
@@ -103,7 +79,7 @@ def main():
         print(f"Reprojected to {UTM_CRS}")
         print(f"Raw shape (includes corner padding): {dem_raw.shape}")
 
-    dem = crop_to_valid(dem_raw)
+    dem, _row_offset, _col_offset = crop_to_valid(dem_raw)
     print(f"Cropped to valid data only: {dem.shape}, cell size: {cell_size_m:.2f}m x {cell_size_m:.2f}m")
     print(f"Elevation range: {dem.min():.1f}m to {dem.max():.1f}m")
 
